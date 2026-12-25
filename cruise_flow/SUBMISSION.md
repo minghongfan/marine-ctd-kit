@@ -1,0 +1,25 @@
+# Submission Overview: `cruise-multi-flow`
+
+## Good Task
+
+Oceanographic expeditions integrate heterogeneous observations that rarely live in a single clean table: shipboard station metadata CSVs (latitude, longitude, ocean basin, transect), Niskin bottle biogeochemistry TSVs (dissolved oxygen, nitrate, silicate, dissolved inorganic carbon, total alkalinity, chlorophyll-a with mixed encodings and instrument sentinels), and high-resolution CTD hydrographic cast archives stored in SQLite databases. In real scientific workflows, silent failure modes routinely invalidate downstream conclusions: accidental many-to-many (`m:m`) joins double-count casts, missing or malformed instrument readings get coerced into `0.0` (masquerading as anoxic water or depleted nutrients), hand-transcribed numbers in prose reports drift away from statistical tables, and heteroscedastic or outlier-bearing profiles mislead classical single-track tests.
+
+`cruise-multi-flow` solves this end-to-end problem as a deterministic, 5-stage scientific workflow skill that runs cleanly in standard Python 3.9+ (with optional NumPy/SciPy/Matplotlib acceleration and full pure-stdlib fallbacks) while enforcing strict Harbor dual-mode output contracts.
+
+## Good Artifact
+
+The skill package under `cruise-multi-flow/` delivers a compact, modular, pure-English codebase and documentation set:
+
+- **Skill Specification & Manuals**: `SKILL.md` (closed-loop `inspect -> plan/spec -> build -> verify -> finalize` workflow) backed by `manuals/workflow_stages.md`, `manuals/join_and_stats_rules.md`, and `manuals/contract_rules.md`.
+- **Stage 1 & 2 Engine (`core/ingest_join.py`)**: Multi-encoding CSV/TSV (`utf-8-sig`, `utf-16`, `gb18030`, `utf-8`) and read-only SQLite ingestion (`?mode=ro&immutable=1`, `PRAGMA query_only = ON`, and `set_authorizer` blocking writes/DDL/ATTACH), pre-join multiplicity profiling that hard-refuses `m:m` Cartesian fan-out (`JoinCardinalityError`), and transparent cleaning producing `raw_snapshot.csv`, `cleaned.csv` (missing/sentinels strictly blank `""`, true zeros preserved), and `row_quality.csv` with 4 explicit quality ledgers (`missing`, `invalid_numeric`, `exact_duplicate_group`, `outlier`).
+- **Stage 3 Dual-Track Engine (`core/flow_stats.py`)**: Paired parametric and non-parametric inference (Welch t + Mann-Whitney U; One-way/Welch ANOVA + Kruskal-Wallis with Holm-Bonferroni posthoc; Pearson r + Spearman rho with Fisher-z 95% CIs and Holm correction; OLS with classical + HC3 robust SE/CI, Shapiro residual check, Breusch-Pagan test, Cook's D `> 4/n` influential-point refit, and duplicate/outlier sensitivity analyses), emitting `stats_summary.json` and canonical `metrics_registry.json`.
+- **Stage 4 & 5 Hydration, Figures & Audit (`core/report_hydrate.py`)**: Colorblind-safe Okabe-Ito SVG figures (deterministic in pure stdlib) plus 300 DPI PNGs when `matplotlib` is installed, embedding `cleaned.csv` SHA-256 `data_hash`, explicit 95% CI error-bar definitions, and zero-baseline bar compliance; strict `{{metric_key}}` programmatic report hydration with `hydration_manifest.json`; standalone `reproduce.py`; and an independent 5-stage `audit` verifying zero unresolved placeholders and zero report-vs-registry numeric drift.
+- **Harbor Contract & CLI (`core/contract.py`, `core/io_safety.py`, `tools/cruise_flow.py`)**: Multi-path `resources.yaml` discovery, symlink/path-escape rejection, atomic UTF-8 LF writes, dual-mode `open`/`strict` output contracts, and `--finalize-values` validation for `case_id` and mandatory keys.
+
+## Good Results
+
+Verification is grounded strictly in reproducible offline local test suites (no external or official benchmark scores are claimed):
+
+- **Offline Synthetic Adversarial Probes (`selftest/ocean_probes.py`)**: 6 fault-injection probes validate (1) `m:m` Cartesian fan-out hard refusal, (2) SQLite read-only authorizer blocking DDL/DML/ATTACH, (3) zero-fill prevention & 4 quality ledgers across `utf-16`/`gb18030`/`utf-8-sig` inputs with preserved true zeros, (4) independent `audit` catching tampered hand-edited report numbers and unresolved `{{...}}` placeholders, (5) strict `output_contract` enforcement refusing `case_id` mismatch or missing mandatory keys until valid `--finalize-values` convergence, and (6) symlink & path-traversal rejection plus idempotent atomic reruns (`OCEAN PROBES: 6/6 passed`).
+- **End-to-End 5-Stage Expedition Demo (`examples/run_ocean_demo.py`)**: Synthesizes Pacific / Kuroshio / Southern Ocean station CSV, Niskin bottle chemistry TSV, and CTD SQLite casts in isolated temp directories, executes `inspect -> run -> audit -> reproduce.py -> finalize`, and cleans up all temporary files.
+- **Unit Test Suite (`tests/`)**: Comprehensive `unittest` coverage across ingestion, join cardinality, cleaning ledgers, dual-track statistics (including pure-stdlib fallback parity), SVG/PNG figure hashes, report hydration drift detection, CLI commands, and Harbor contract rules with zero failures, errors, or skips.
