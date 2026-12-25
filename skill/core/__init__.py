@@ -1,0 +1,68 @@
+import sys; sys.dont_write_bytecode = True
+"""Core modules for bathymetry-deck-fit marine scientific presentation fitting."""
+
+from core.contract import (
+    ContractError,
+    PathSecurityError,
+    atomic_write_bytes,
+    atomic_write_json,
+    atomic_write_text,
+    cleanup_temp_dir,
+    discover_workspace_context,
+    evaluate_output_contract,
+    finalize_contract,
+    make_temp_dir,
+    validate_safe_path,
+)
+from core.slide_migrate import (
+    MigrationError,
+    build_fitted_deck,
+    choose_wcag_color,
+    compute_aspect_fitted_box,
+    compute_title_fit,
+    create_marine_template_pptx,
+    create_synthetic_png,
+    create_synthetic_source_deck,
+    sanitize_cover_text,
+    validate_and_bind_list_items,
+    validate_and_bind_table_rows,
+)
+from core.template_probe import (
+    compute_template_part_hashes,
+    compute_wcag_contrast,
+    inspect_workspace,
+    probe_template_pptx,
+    read_image_dimensions,
+    relative_luminance,
+)
+
+__all__ = [
+    "ContractError",
+    "MigrationError",
+    "PathSecurityError",
+    "atomic_write_bytes",
+    "atomic_write_json",
+    "atomic_write_text",
+    "build_fitted_deck",
+    "choose_wcag_color",
+    "cleanup_temp_dir",
+    "compute_aspect_fitted_box",
+    "compute_template_part_hashes",
+    "compute_title_fit",
+    "compute_wcag_contrast",
+    "create_marine_template_pptx",
+    "create_synthetic_png",
+    "create_synthetic_source_deck",
+    "discover_workspace_context",
+    "evaluate_output_contract",
+    "finalize_contract",
+    "inspect_workspace",
+    "make_temp_dir",
+    "probe_template_pptx",
+    "read_image_dimensions",
+    "relative_luminance",
+    "sanitize_cover_text",
+    "validate_and_bind_list_items",
+    "validate_and_bind_table_rows",
+    "validate_safe_path",
+]
