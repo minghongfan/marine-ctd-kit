@@ -1,0 +1,26 @@
+{
+  "family": "DejaVu Sans",
+  "preferred_families": [
+    "DejaVu Sans",
+    "Arial",
+    "Liberation Sans",
+    "Calibri",
+    "Segoe UI",
+    "Helvetica"
+  ],
+  "min_font_size_px": 11,
+  "max_font_size_px": 42,
+  "default_font_size_px": 18,
+  "text_color": "#0B1F3A",
+  "min_contrast_ratio": 3.0,
+  "fallback_colors": [
+    "#0B1F3A",
+    "#111827",
+    "#000000",
+    "#FFFFFF",
+    "#F8FAFC"
+  ],
+  "allow_bold": true,
+  "allow_italic": true,
+  "padding_px": 4
+}
