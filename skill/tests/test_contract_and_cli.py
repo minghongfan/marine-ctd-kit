@@ -1,0 +1,299 @@
+import sys; sys.dont_write_bytecode = True
+"""Unit and CLI integration tests for core/contract.py and tools/patch_sonar_deck.py."""
+
+import io
+import json
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+SKILL_ROOT = Path(__file__).resolve().parent.parent
+if str(SKILL_ROOT) not in sys.path:
+    sys.path.insert(0, str(SKILL_ROOT))
+
+from core import atomic_write_bytes, atomic_write_text, cleanup_tempdir, make_safe_tempdir
+from core import contract as contract_mod
+from core.contract import (
+    STANDARD_RESOURCES_YAML_PATHS,
+    ContractSecurityError,
+    assert_not_symlink,
+    assert_safe_path,
+    atomic_write_json,
+    discover_resources_yaml,
+    evaluate_output_contract,
+    load_json_file,
+    parse_simple_yaml,
+)
+from selftest.ocean_fixtures import build_ocean_expedition_pptx
+from tools.patch_sonar_deck import main as cli_main
+
+
+class TestContractAndCli(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = make_safe_tempdir(prefix="sonar_test_cli_")
+        self.in_dir = self.tmp / "input"
+        self.work_dir = self.tmp / "work"
+        self.out_dir = self.tmp / "output"
+        self.in_dir.mkdir(parents=True, exist_ok=True)
+        self.src = build_ocean_expedition_pptx(self.in_dir / "expedition.pptx")
+
+    def tearDown(self) -> None:
+        cleanup_tempdir(self.tmp)
+
+    def test_parse_simple_yaml_stdlib_handles_duplicate_keys_and_lists(self) -> None:
+        sample = (
+            "sensor_a:\n"
+            "  path:\n"
+            "    - cast_01.cnv\n"
+            "    - cast_02.cnv\n"
+            "sensor_b:\n"
+            "  path:\n"
+            "    primary: /data/em122.all\n"
+            "offline: true\n"
+            "depth_m: 10912\n"
+        )
+        with mock.patch.object(contract_mod, "_pyyaml", None):
+            parsed = parse_simple_yaml(sample)
+        self.assertEqual(parsed["sensor_a"]["path"], ["cast_01.cnv", "cast_02.cnv"])
+        self.assertEqual(parsed["sensor_b"]["path"]["primary"], "/data/em122.all")
+        self.assertIs(parsed["offline"], True)
+        self.assertEqual(parsed["depth_m"], 10912)
+
+    def test_discover_resources_yaml_checks_all_three_standard_paths(self) -> None:
+        env_dir = self.in_dir / "environment"
+        env_dir.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(env_dir / "resources.yaml", "vessel: R/V Atlantis\nrov: Jason II\n")
+        res = discover_resources_yaml(input_dir=self.in_dir, work_dir=self.work_dir)
+        checked = set(res["checked_paths"])
+        for std_path in STANDARD_RESOURCES_YAML_PATHS:
+            self.assertIn(str(Path(std_path)), checked)
+        self.assertGreaterEqual(res["found_count"], 1)
+        self.assertEqual(res["found"][0]["parsed"]["vessel"], "R/V Atlantis")
+
+    def test_assert_safe_path_rejects_traversal_and_outside_root(self) -> None:
+        box = self.tmp / "sandbox"
+        box.mkdir(parents=True, exist_ok=True)
+        with self.assertRaises(ContractSecurityError):
+            assert_safe_path(box, Path("../escape.pptx"))
+        with self.assertRaises(ContractSecurityError):
+            assert_safe_path(box, self.tmp / "other_file.txt")
+        safe = assert_safe_path(box, Path("nested/ok.json"), allow_missing=True)
+        self.assertTrue(str(safe).startswith(str(box.resolve())))
+
+    def test_symlink_guard_rejects_symlinks(self) -> None:
+        target = self.tmp / "real.txt"
+        atomic_write_text(target, "hydrography")
+        with mock.patch.object(Path, "is_symlink", return_value=True):
+            with self.assertRaises(ContractSecurityError):
+                assert_not_symlink(target)
+            with self.assertRaises(ContractSecurityError):
+                assert_safe_path(self.tmp, Path("real.txt"))
+
+    def test_cli_inspect_always_exits_zero_and_writes_digest_and_starter(self) -> None:
+        atomic_write_json(self.in_dir / "case.json", {"case_id": "CLI-INS-01", "source_pptx": "expedition.pptx"})
+        atomic_write_text(self.in_dir / "task.md", "# Patch CTD Cast 04\nUpdate slide 1.")
+        rc = cli_main(["inspect", "--input-dir", str(self.in_dir), "--work-dir", str(self.work_dir)])
+        self.assertEqual(rc, 0)
+        digest = (self.work_dir / "patch_digest.md").read_text(encoding="utf-8")
+        self.assertIn("TrenchCTD!C2", digest)
+        self.assertIn("slideMaster1.xml", digest)
+        starter = load_json_file(self.work_dir / "patch.starter.json")
+        self.assertEqual(starter["case_id"], "CLI-INS-01")
+        self.assertEqual(len(starter["formula_protected_cells"]), 4)
+
+    def test_cli_inspect_empty_missing_input_still_exits_zero(self) -> None:
+        empty_in = self.tmp / "missing_input"
+        empty_work = self.tmp / "empty_work"
+        rc = cli_main(["inspect", "--input-dir", str(empty_in), "--work-dir", str(empty_work)])
+        self.assertEqual(rc, 0)
+        self.assertTrue((empty_work / "patch_digest.md").exists())
+        self.assertTrue((empty_work / "patch.starter.json").exists())
+
+    def test_cli_patch_and_verify_pass_on_valid_spec(self) -> None:
+        spec = {
+            "case_id": "CLI-PV-01",
+            "source_pptx": str(self.src),
+            "operations": [
+                {"op": "replace_text", "slide_index": 1, "shape_id": "3", "old_text": "CTD Cast 04", "new_text": "CTD Cast 07"},
+                {"op": "update_chart", "slide_index": 3, "shape_id": "6", "target": "val", "series_index": 0, "point_index": 0, "new_value": 34.71},
+            ],
+        }
+        spec_p = self.work_dir / "spec.json"
+        atomic_write_json(spec_p, spec)
+        self.assertEqual(cli_main(["patch", "--spec", str(spec_p), "--work-dir", str(self.work_dir)]), 0)
+        self.assertEqual(cli_main(["verify", "--work-dir", str(self.work_dir)]), 0)
+        vrep = load_json_file(self.work_dir / "verify_report.json")
+        self.assertTrue(vrep["passed"])
+        self.assertTrue(vrep["zero_drift"]["passed"])
+
+    def test_cli_finalize_open_mode_and_idempotent_rerun(self) -> None:
+        atomic_write_json(self.in_dir / "case.json", {"case_id": "OPEN-01", "source_pptx": "expedition.pptx"})
+        spec_p = self.work_dir / "spec.json"
+        atomic_write_json(
+            spec_p,
+            {
+                "case_id": "OPEN-01",
+                "source_pptx": str(self.src),
+                "operations": [
+                    {"op": "update_notes", "slide_index": 2, "text": "Open-mode acoustic note."}
+                ],
+            },
+        )
+        self.assertEqual(cli_main(["patch", "--spec", str(spec_p), "--work-dir", str(self.work_dir)]), 0)
+        for _ in range(2):
+            rc = cli_main(
+                ["finalize", "--input-dir", str(self.in_dir), "--work-dir", str(self.work_dir), "--output-dir", str(self.out_dir)]
+            )
+            self.assertEqual(rc, 0)
+        self.assertTrue((self.out_dir / "patched.pptx").exists())
+        self.assertTrue((self.out_dir / "change_log.md").exists())
+        self.assertTrue((self.out_dir / "reproduce.py").exists())
+        self.assertTrue((self.out_dir / "verify_report.json").exists())
+
+    def test_open_mode_mandatory_keys_require_finalize_values_and_case_id_match(self) -> None:
+        case_data = {
+            "case_id": "OPEN-KEYS-02",
+            "output_contract": {"mandatory_keys": ["chief_scientist"]},
+        }
+        chk_missing = evaluate_output_contract(case_data, finalize_values=None)
+        self.assertFalse(chk_missing["contract_valid"])
+        self.assertTrue(chk_missing["needs_agent_mapping"])
+
+        chk_bad_id = evaluate_output_contract(
+            case_data, finalize_values={"case_id": "WRONG", "values": {"chief_scientist": "Dr. Lin"}}
+        )
+        self.assertFalse(chk_bad_id["contract_valid"])
+
+        chk_ok = evaluate_output_contract(
+            case_data, finalize_values={"case_id": "OPEN-KEYS-02", "values": {"chief_scientist": "Dr. Lin"}}
+        )
+        self.assertTrue(chk_ok["contract_valid"])
+
+    def test_strict_mode_blocks_without_mapping_and_refuses_disallowed_or_traversal_dest(self) -> None:
+        case_data = {
+            "case_id": "STRICT-03",
+            "output_contract": {
+                "allowed_files": ["deliverable.pptx", "summary.json"],
+                "mandatory_keys": ["station_id"],
+            },
+        }
+        c1 = evaluate_output_contract(case_data, finalize_values=None)
+        self.assertEqual(c1["mode"], "strict")
+        self.assertTrue(c1["needs_agent_mapping"])
+        self.assertFalse(c1["contract_valid"])
+
+        c2 = evaluate_output_contract(
+            case_data,
+            finalize_values={
+                "case_id": "STRICT-03",
+                "values": {"station_id": "MT-01"},
+                "file_mapping": {
+                    "deliverable.pptx": "patched_pptx",
+                    "summary.json": "@contract_values",
+                    "rogue_extra.txt": "change_log",
+                },
+            },
+        )
+        self.assertFalse(c2["contract_valid"])
+
+        c3 = evaluate_output_contract(
+            case_data,
+            finalize_values={
+                "case_id": "STRICT-03",
+                "values": {"station_id": "MT-01"},
+                "file_mapping": {
+                    "../escape.pptx": "patched_pptx",
+                    "summary.json": "@contract_values",
+                },
+            },
+        )
+        self.assertFalse(c3["contract_valid"])
+
+    def test_strict_mode_cli_finalize_succeeds_with_valid_values_and_idempotent_rerun(self) -> None:
+        atomic_write_json(
+            self.in_dir / "case.json",
+            {
+                "case_id": "STRICT-CLI-04",
+                "source_pptx": "expedition.pptx",
+                "output_contract": {
+                    "allowed_files": ["ctd_final.pptx", "metrics.json"],
+                    "mandatory_keys": ["cruise_code"],
+                },
+            },
+        )
+        spec_p = self.work_dir / "spec.json"
+        atomic_write_json(
+            spec_p,
+            {
+                "case_id": "STRICT-CLI-04",
+                "source_pptx": str(self.src),
+                "operations": [
+                    {"op": "update_table_cell", "slide_index": 2, "shape_id": "4", "row": 1, "col": 3, "new_text": "159.1"}
+                ],
+            },
+        )
+        self.assertEqual(cli_main(["patch", "--spec", str(spec_p), "--work-dir", str(self.work_dir)]), 0)
+        fv_p = self.work_dir / "fv.json"
+        atomic_write_json(
+            fv_p,
+            {
+                "case_id": "STRICT-CLI-04",
+                "values": {"cruise_code": "KM2607"},
+                "file_mapping": {"ctd_final.pptx": "patched_pptx", "metrics.json": "@contract_values"},
+            },
+        )
+        rc = cli_main(
+            [
+                "finalize",
+                "--input-dir", str(self.in_dir),
+                "--work-dir", str(self.work_dir),
+                "--output-dir", str(self.out_dir),
+                "--finalize-values", str(fv_p),
+            ]
+        )
+        self.assertEqual(rc, 0)
+        metrics = load_json_file(self.out_dir / "metrics.json")
+        self.assertEqual(metrics["case_id"], "STRICT-CLI-04")
+        self.assertEqual(metrics["values"]["cruise_code"], "KM2607")
+
+    def test_finalize_refuses_completed_if_patched_deck_tampered_after_patch(self) -> None:
+        atomic_write_json(self.in_dir / "case.json", {"case_id": "TAMPER-FIN-05", "source_pptx": "expedition.pptx"})
+        spec_p = self.work_dir / "spec.json"
+        atomic_write_json(
+            spec_p,
+            {
+                "case_id": "TAMPER-FIN-05",
+                "source_pptx": str(self.src),
+                "operations": [
+                    {"op": "replace_text", "slide_index": 1, "shape_id": "3", "old_text": "CTD Cast 04", "new_text": "CTD Cast 09"}
+                ],
+            },
+        )
+        self.assertEqual(cli_main(["patch", "--spec", str(spec_p), "--work-dir", str(self.work_dir)]), 0)
+
+        # Stealth tamper untouched slide4.xml after patch succeeded
+        patched = self.work_dir / "patched.pptx"
+        with zipfile.ZipFile(str(patched), "r") as zf:
+            infos = zf.infolist()
+            raw = {i.filename: zf.read(i.filename) for i in infos}
+        raw["ppt/slides/slide4.xml"] = raw["ppt/slides/slide4.xml"].replace(b"Locked", b"Hacked")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as out_zf:
+            for i in infos:
+                ni = zipfile.ZipInfo(filename=i.filename, date_time=i.date_time)
+                ni.compress_type = i.compress_type
+                out_zf.writestr(ni, raw[i.filename])
+        atomic_write_bytes(patched, buf.getvalue())
+
+        rc = cli_main(
+            ["finalize", "--input-dir", str(self.in_dir), "--work-dir", str(self.work_dir), "--output-dir", str(self.out_dir)]
+        )
+        self.assertEqual(rc, 2)
+        fin_rep = load_json_file(self.work_dir / "finalize_report.json")
+        self.assertEqual(fin_rep["status"], "blocked")
+        self.assertFalse(fin_rep["contract_valid"])
+
+
+if __name__ == "__main__":
+    unittest.main()

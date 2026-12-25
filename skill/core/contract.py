@@ -1,0 +1,505 @@
+import sys; sys.dont_write_bytecode = True
+"""Harbor input discovery, symlink/path-escape guards, dual-mode output contract & finalize logic."""
+
+import json
+import os
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from core import atomic_write_bytes, atomic_write_text
+
+try:
+    import yaml as _pyyaml
+except ImportError:
+    _pyyaml = None
+
+
+class ContractSecurityError(Exception):
+    """Raised when a path escapes its root or traverses a symlink."""
+
+
+class ContractValidationError(Exception):
+    """Raised when output contract convergence fails a hard gate."""
+
+
+STANDARD_RESOURCES_YAML_PATHS = (
+    "/app/environment/resources.yaml",
+    "/input/environment/resources.yaml",
+    "inbox/environment/resources.yaml",
+)
+
+
+def is_symlink_in_chain(path: Path, stop_at: Optional[Path] = None) -> bool:
+    """Return True if path itself or any ancestor up to stop_at is a symlink."""
+    try:
+        if path.is_symlink():
+            return True
+    except OSError:
+        return True
+    stop_resolved = stop_at.resolve() if stop_at is not None else None
+    cur = path
+    visited = set()
+    while True:
+        cur_str = str(cur)
+        if cur_str in visited:
+            break
+        visited.add(cur_str)
+        try:
+            if cur.is_symlink():
+                return True
+        except OSError:
+            return True
+        if stop_resolved is not None:
+            try:
+                if cur.resolve() == stop_resolved:
+                    break
+            except OSError:
+                break
+        parent = cur.parent
+        if parent == cur:
+            break
+        cur = parent
+    return False
+
+
+def assert_safe_path(base_dir: Path, candidate: Path, allow_missing: bool = True) -> Path:
+    """Ensure candidate does not traverse symlinks and stays strictly within base_dir."""
+    raw_parts = Path(candidate).parts
+    if ".." in raw_parts:
+        raise ContractSecurityError("Path traversal '..' rejected: " + str(candidate))
+
+    base_abs = base_dir.resolve()
+    if is_symlink_in_chain(base_dir):
+        raise ContractSecurityError("Base directory traverses a symlink: " + str(base_dir))
+
+    if candidate.is_absolute():
+        joined = candidate
+    else:
+        joined = base_abs / candidate
+
+    if is_symlink_in_chain(joined, stop_at=base_abs):
+        raise ContractSecurityError("Symlink path rejected: " + str(joined))
+
+    resolved = joined.resolve()
+    try:
+        resolved.relative_to(base_abs)
+    except ValueError:
+        raise ContractSecurityError(
+            "Path escapes root boundary (" + str(base_abs) + "): " + str(resolved)
+        )
+
+    if not allow_missing and not resolved.exists():
+        raise ContractSecurityError("Required path does not exist: " + str(resolved))
+    return resolved
+
+
+def assert_not_symlink(path: Path) -> Path:
+    """Reject any explicit file or directory path that is a symlink."""
+    if path.exists() and path.is_symlink():
+        raise ContractSecurityError("Symlink target rejected: " + str(path))
+    if path.is_symlink():
+        raise ContractSecurityError("Dangling symlink rejected: " + str(path))
+    return path
+
+
+def _parse_yaml_scalar(raw: str) -> Any:
+    """Parse a simple YAML scalar value in pure stdlib Python."""
+    text = raw.strip()
+    if not text:
+        return ""
+    if (text.startswith('"') and text.endswith('"')) or (
+        text.startswith("'") and text.endswith("'")
+    ):
+        return text[1:-1]
+    lower = text.lower()
+    if lower == "true":
+        return True
+    if lower == "false":
+        return False
+    if lower in ("null", "none", "~"):
+        return None
+    if text.startswith("[") and text.endswith("]"):
+        inner = text[1:-1].strip()
+        if not inner:
+            return []
+        return [_parse_yaml_scalar(item) for item in inner.split(",")]
+    try:
+        if "." in text:
+            return float(text)
+        return int(text)
+    except ValueError:
+        return text
+
+
+def parse_simple_yaml(content: str) -> Dict[str, Any]:
+    """Parse YAML using PyYAML if available, else a deterministic pure-stdlib subset parser."""
+    if _pyyaml is not None:
+        try:
+            loaded = _pyyaml.safe_load(content)
+            if isinstance(loaded, dict):
+                return loaded
+            if loaded is None:
+                return {}
+            return {"value": loaded}
+        except Exception:
+            pass
+
+    result: Dict[str, Any] = {}
+    stack: List[Tuple[int, Any]] = [(-1, result)]
+    lines = content.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    for idx, raw_line in enumerate(lines):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        while len(stack) > 1 and indent <= stack[-1][0]:
+            stack.pop()
+        container = stack[-1][1]
+        if stripped.startswith("- "):
+            item_text = stripped[2:].strip()
+            if isinstance(container, list):
+                if ":" in item_text and not item_text.startswith(("'", '"')):
+                    k, v = item_text.split(":", 1)
+                    obj: Dict[str, Any] = {k.strip(): _parse_yaml_scalar(v)}
+                    container.append(obj)
+                    stack.append((indent, obj))
+                else:
+                    container.append(_parse_yaml_scalar(item_text))
+            continue
+        if ":" in stripped:
+            key, val = stripped.split(":", 1)
+            key = key.strip().strip('"').strip("'")
+            val_str = val.strip()
+            if val_str == "":
+                # Peek next non-empty line to decide dict vs list
+                next_is_list = False
+                for look in lines[idx + 1 :]:
+                    ls = look.strip()
+                    if not ls or ls.startswith("#"):
+                        continue
+                    next_is_list = ls.startswith("- ")
+                    break
+                new_container: Any = [] if next_is_list else {}
+                if isinstance(container, dict):
+                    container[key] = new_container
+                    stack.append((indent, new_container))
+            else:
+                if isinstance(container, dict):
+                    container[key] = _parse_yaml_scalar(val_str)
+    return result
+
+
+def discover_resources_yaml(
+    input_dir: Optional[Path] = None,
+    work_dir: Optional[Path] = None,
+    extra_dirs: Optional[List[Path]] = None,
+) -> Dict[str, Any]:
+    """Check all 3 standard resources.yaml locations plus custom relative directories."""
+    checked_paths: List[str] = []
+    found_files: List[Dict[str, Any]] = []
+    candidates: List[Path] = []
+
+    for std_rel in STANDARD_RESOURCES_YAML_PATHS:
+        candidates.append(Path(std_rel))
+
+    if input_dir is not None:
+        candidates.append(input_dir / "environment" / "resources.yaml")
+        candidates.append(input_dir / "resources.yaml")
+        candidates.append(input_dir.parent / "environment" / "resources.yaml")
+        candidates.append(input_dir.parent / "inbox" / "environment" / "resources.yaml")
+
+    if work_dir is not None:
+        candidates.append(work_dir / "environment" / "resources.yaml")
+        candidates.append(work_dir.parent / "environment" / "resources.yaml")
+
+    if extra_dirs:
+        for d in extra_dirs:
+            candidates.append(d / "resources.yaml")
+            candidates.append(d / "environment" / "resources.yaml")
+
+    seen = set()
+    for cand in candidates:
+        key = str(cand)
+        if key in seen:
+            continue
+        seen.add(key)
+        checked_paths.append(key)
+        try:
+            if cand.exists() and cand.is_file() and not cand.is_symlink():
+                raw_text = cand.read_text(encoding="utf-8", errors="replace")
+                parsed = parse_simple_yaml(raw_text)
+                found_files.append(
+                    {
+                        "path": str(cand),
+                        "parsed": parsed,
+                        "size_bytes": len(raw_text.encode("utf-8")),
+                    }
+                )
+        except OSError:
+            continue
+
+    return {
+        "checked_paths": checked_paths,
+        "found_count": len(found_files),
+        "found": found_files,
+    }
+
+
+def load_json_file(path: Path) -> Dict[str, Any]:
+    """Load a JSON object safely, rejecting symlinks."""
+    assert_not_symlink(path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ContractValidationError("Expected JSON object in " + str(path))
+    return data
+
+
+def atomic_write_json(target: Path, payload: Any) -> None:
+    """Serialize JSON deterministically with LF endings and write atomically."""
+    text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
+    atomic_write_text(target, text)
+
+
+def evaluate_output_contract(
+    case_data: Dict[str, Any],
+    finalize_values: Optional[Dict[str, Any]] = None,
+    candidate_artifacts: Optional[Dict[str, Path]] = None,
+) -> Dict[str, Any]:
+    """Evaluate open vs strict output_contract rules and finalize_values compliance."""
+    contract = case_data.get("output_contract")
+    if not isinstance(contract, dict):
+        contract = {}
+
+    allowed_files_raw = contract.get("allowed_files")
+    if isinstance(allowed_files_raw, list) and len(allowed_files_raw) > 0:
+        mode = "strict"
+        allowed_files = [str(item).replace("\\", "/") for item in allowed_files_raw]
+    else:
+        mode = "open"
+        allowed_files = []
+
+    mandatory_keys_raw = (
+        contract.get("mandatory_keys")
+        or contract.get("required_keys")
+        or contract.get("required_fields")
+        or []
+    )
+    mandatory_keys = [str(k) for k in mandatory_keys_raw] if isinstance(mandatory_keys_raw, list) else []
+
+    expected_case_id = case_data.get("case_id")
+    blockers: List[str] = []
+    warnings: List[str] = []
+    needs_agent_mapping = False
+
+    if mode == "strict":
+        if finalize_values is None:
+            needs_agent_mapping = True
+            blockers.append(
+                "Strict output_contract requires explicit --finalize-values mapping to allowed_files."
+            )
+        else:
+            # Verify case_id match
+            provided_case_id = finalize_values.get("case_id")
+            if expected_case_id is not None and str(provided_case_id) != str(expected_case_id):
+                blockers.append(
+                    "case_id mismatch: expected '"
+                    + str(expected_case_id)
+                    + "', got '"
+                    + str(provided_case_id)
+                    + "'."
+                )
+
+            # Verify mandatory keys
+            values_bag = finalize_values.get("values")
+            if not isinstance(values_bag, dict):
+                values_bag = finalize_values
+            for req_key in mandatory_keys:
+                val = values_bag.get(req_key)
+                if val is None or (isinstance(val, str) and not val.strip()):
+                    blockers.append("Missing mandatory contract key: '" + req_key + "'.")
+
+            # Verify file_mapping covers allowed_files and never escapes allowed_files
+            file_mapping = finalize_values.get("file_mapping")
+            if not isinstance(file_mapping, dict) or len(file_mapping) == 0:
+                needs_agent_mapping = True
+                blockers.append(
+                    "Strict output_contract requires non-empty file_mapping in finalize_values."
+                )
+            else:
+                allowed_set = set(allowed_files)
+                for dest_rel in file_mapping.keys():
+                    norm_dest = str(dest_rel).replace("\\", "/")
+                    if norm_dest not in allowed_set:
+                        blockers.append(
+                            "Mapped destination '"
+                            + norm_dest
+                            + "' is not permitted by allowed_files."
+                        )
+                    if ".." in Path(norm_dest).parts or Path(norm_dest).is_absolute():
+                        blockers.append(
+                            "Illegal destination path in file_mapping: '" + norm_dest + "'."
+                        )
+
+                required_files_raw = contract.get("required_files")
+                required_files = (
+                    [str(x).replace("\\", "/") for x in required_files_raw]
+                    if isinstance(required_files_raw, list)
+                    else allowed_files
+                )
+                mapped_norm = set(str(k).replace("\\", "/") for k in file_mapping.keys())
+                missing_files = [rf for rf in required_files if rf not in mapped_norm]
+                if missing_files:
+                    needs_agent_mapping = True
+                    blockers.append(
+                        "Unmapped required allowed_files: " + ", ".join(missing_files)
+                    )
+    else:
+        # Open mode: still validate finalize_values if explicitly provided!
+        if finalize_values is not None:
+            provided_case_id = finalize_values.get("case_id")
+            if (
+                expected_case_id is not None
+                and str(provided_case_id) != str(expected_case_id)
+            ):
+                blockers.append(
+                    "case_id mismatch: expected '"
+                    + str(expected_case_id)
+                    + "', got '"
+                    + str(provided_case_id)
+                    + "'."
+                )
+            values_bag = finalize_values.get("values")
+            if not isinstance(values_bag, dict):
+                values_bag = finalize_values
+            for req_key in mandatory_keys:
+                val = values_bag.get(req_key)
+                if val is None or (isinstance(val, str) and not val.strip()):
+                    blockers.append("Missing mandatory contract key: '" + req_key + "'.")
+        elif mandatory_keys:
+            needs_agent_mapping = True
+            blockers.append(
+                "Mandatory contract keys require --finalize-values: "
+                + ", ".join(mandatory_keys)
+            )
+
+    if candidate_artifacts is not None:
+        for label, art_path in candidate_artifacts.items():
+            if art_path.is_symlink():
+                blockers.append("Artifact symlink rejected for " + label + ": " + str(art_path))
+
+    contract_valid = len(blockers) == 0 and not needs_agent_mapping
+    return {
+        "mode": mode,
+        "allowed_files": allowed_files,
+        "mandatory_keys": mandatory_keys,
+        "expected_case_id": expected_case_id,
+        "needs_agent_mapping": needs_agent_mapping,
+        "contract_valid": contract_valid,
+        "blockers": blockers,
+        "warnings": warnings,
+    }
+
+
+def materialize_contract_outputs(
+    output_dir: Path,
+    work_dir: Path,
+    case_data: Dict[str, Any],
+    finalize_values: Optional[Dict[str, Any]],
+    verification_report: Dict[str, Any],
+    default_artifacts: Dict[str, Path],
+    extra_warnings: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Validate and atomically materialize outputs into output_dir according to output_contract."""
+    assert_not_symlink(output_dir)
+    assert_not_symlink(work_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    check = evaluate_output_contract(
+        case_data=case_data,
+        finalize_values=finalize_values,
+        candidate_artifacts=default_artifacts,
+    )
+    warnings: List[str] = list(check.get("warnings", []))
+    if extra_warnings:
+        warnings.extend(extra_warnings)
+
+    blockers: List[str] = list(check.get("blockers", []))
+    if not verification_report.get("passed", False):
+        blockers.append("Patched presentation failed reopened verification gate.")
+
+    written_files: List[str] = []
+    if blockers:
+        check["contract_valid"] = False
+        check["blockers"] = blockers
+        return {
+            "status": "blocked",
+            "contract_valid": False,
+            "output_contract_check": check,
+            "written_files": written_files,
+            "warnings": warnings,
+            "blockers": blockers,
+        }
+
+    if check["mode"] == "strict":
+        file_mapping = finalize_values["file_mapping"]  # type: ignore[index]
+        for dest_rel, source_spec in file_mapping.items():
+            norm_dest = str(dest_rel).replace("\\", "/")
+            dest_path = assert_safe_path(output_dir, Path(norm_dest), allow_missing=True)
+            if isinstance(source_spec, str) and source_spec in default_artifacts:
+                src_path = default_artifacts[source_spec]
+            elif isinstance(source_spec, str) and source_spec == "@contract_values":
+                payload = {
+                    "case_id": case_data.get("case_id"),
+                    "status": "completed",
+                    "values": finalize_values.get("values", {}),  # type: ignore[union-attr]
+                    "verification_passed": True,
+                }
+                atomic_write_json(dest_path, payload)
+                written_files.append(norm_dest)
+                continue
+            elif isinstance(source_spec, str):
+                src_candidate = Path(source_spec)
+                if not src_candidate.is_absolute():
+                    src_path = assert_safe_path(work_dir, src_candidate, allow_missing=False)
+                else:
+                    assert_not_symlink(src_candidate)
+                    src_path = src_candidate
+            else:
+                raise ContractValidationError("Invalid source mapping for " + norm_dest)
+
+            assert_not_symlink(src_path)
+            if not src_path.exists() or not src_path.is_file():
+                blockers.append("Mapped source file missing: " + str(src_path))
+                continue
+            atomic_write_bytes(dest_path, src_path.read_bytes())
+            written_files.append(norm_dest)
+
+        if blockers:
+            check["contract_valid"] = False
+            check["blockers"] = blockers
+            return {
+                "status": "blocked",
+                "contract_valid": False,
+                "output_contract_check": check,
+                "written_files": written_files,
+                "warnings": warnings,
+                "blockers": blockers,
+            }
+    else:
+        for label, src_path in default_artifacts.items():
+            if not src_path.exists() or not src_path.is_file():
+                continue
+            assert_not_symlink(src_path)
+            dest_path = assert_safe_path(output_dir, Path(src_path.name), allow_missing=True)
+            if src_path.resolve() != dest_path.resolve():
+                atomic_write_bytes(dest_path, src_path.read_bytes())
+            written_files.append(src_path.name)
+
+    return {
+        "status": "completed",
+        "contract_valid": True,
+        "output_contract_check": check,
+        "written_files": sorted(written_files),
+        "warnings": warnings,
+        "blockers": [],
+    }
