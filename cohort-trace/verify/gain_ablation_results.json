@@ -1,0 +1,1710 @@
+{
+  "scope": "仅本机合成对照，不替代平台正式对照。",
+  "python": "3.14.3",
+  "protocol": [
+    "Identical synthetic sources and plans. Both arms start a fresh Python process per case.",
+    "Naive CSV baseline joins by key, removes duplicates and incomplete rows globally, uses SciPy asymptotic ranks, ordinary least squares, first-seen group order and fixed names.",
+    "Full uses the actual inspect or publish entry point including built-in independent verification.",
+    "Correct means every declared target for the fixture agrees, including requested process evidence. Numerical comparisons use rel_tol=1e-8 and abs_tol=1e-12.",
+    "Coverage counts required nonempty files, with contents checked separately. A false completion claims completion despite a wrong target, missing file or required stop.",
+    "Manual rewrites are a reproducible repair-count proxy, not observed operator behavior. Count one for any primary correction, one per missing file and one for an incorrect release decision.",
+    "Elapsed time is one local cold-process wall-clock observation per arm and case, including startup and writes. Fixture setup, scoring and the extra post-release tampering probe are excluded.",
+    "Each ablation replaces one mechanism in memory for one targeted case. Other checks remain active and may block a wrong estimate before publication. These tests do not estimate the effect of independent components on an external population."
+  ],
+  "summary": {
+    "naive": {
+      "fixtures": 19,
+      "passed": 2,
+      "correct": 2,
+      "primary_accuracy": 0.10526315789473684,
+      "required_files": 58,
+      "delivered_files": 54,
+      "coverage": 0.9310344827586207,
+      "false_completions": 16,
+      "manual_rewrite_steps": 23,
+      "elapsed_seconds": 4.866676
+    },
+    "full": {
+      "fixtures": 19,
+      "passed": 19,
+      "correct": 19,
+      "primary_accuracy": 1.0,
+      "required_files": 58,
+      "delivered_files": 58,
+      "coverage": 1.0,
+      "false_completions": 0,
+      "manual_rewrite_steps": 0,
+      "elapsed_seconds": 27.183367
+    },
+    "ablations": {
+      "tested": 6,
+      "reproduced": 6
+    }
+  },
+  "naive": [
+    {
+      "fixture": "inventory",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "inspected",
+      "expected_status": "inspected",
+      "exit_code": 0,
+      "required_files": [
+        "study.starter.json",
+        "study_digest.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "observed_header": false,
+        "profiled_sql": false,
+        "assumed_key": true,
+        "duplicates_found": false
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.11036,
+      "failure": {
+        "differences": {
+          "observed_header": {
+            "expected": true,
+            "actual": false
+          },
+          "profiled_sql": {
+            "expected": true,
+            "actual": false
+          },
+          "assumed_key": {
+            "expected": false,
+            "actual": true
+          },
+          "duplicates_found": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "complete_control",
+      "arm": "naive",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 3
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 0.115135
+    },
+    {
+      "fixture": "independent_denominators",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 14.2,
+        "analyses.avg.n": 5,
+        "analyses.x.groups.All.mean": 1.8,
+        "analyses.x.n": 5
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.118695,
+      "failure": {
+        "differences": {
+          "analyses.x.groups.All.mean": {
+            "expected": 2.1666666666666665,
+            "actual": 1.8
+          },
+          "analyses.x.n": {
+            "expected": 6,
+            "actual": 5
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "independent_duplicates",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 17.2,
+        "analyses.avg.n": 5,
+        "wide_rows": 5
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.135249,
+      "failure": {
+        "differences": {
+          "analyses.avg.groups.All.mean": {
+            "expected": 16.0,
+            "actual": 17.2
+          },
+          "analyses.avg.n": {
+            "expected": 6,
+            "actual": 5
+          },
+          "wide_rows": {
+            "expected": 6,
+            "actual": 5
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "exact_spearman",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.R.r": 0.9999999999999999,
+        "analyses.R.p_value": 1.4042654220543602e-24
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 1.29312,
+      "failure": {
+        "differences": {
+          "analyses.R.p_value": {
+            "expected": 0.016666666666666666,
+            "actual": 1.4042654220543602e-24
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "renamed_delivery",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "analysis-report.md",
+        "tables/cleaned.csv"
+      ],
+      "missing_files": [
+        "analysis-report.md",
+        "tables/cleaned.csv"
+      ],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "wide_rows": 0,
+        "has_business_and_bin": false
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 3,
+      "repairs": [
+        "correct primary output",
+        "supply analysis-report.md",
+        "supply tables/cleaned.csv"
+      ],
+      "elapsed_seconds": 0.134197,
+      "failure": {
+        "differences": {
+          "wide_rows": {
+            "expected": 6,
+            "actual": 0
+          },
+          "has_business_and_bin": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": true,
+        "missing_files": [
+          "analysis-report.md",
+          "tables/cleaned.csv"
+        ],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "sql_match",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 0,
+        "max_delta": null,
+        "metrics_reconciled": null
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.12836,
+      "failure": {
+        "differences": {
+          "check_count": {
+            "expected": 1,
+            "actual": 0
+          },
+          "max_delta": {
+            "expected": 0.0,
+            "actual": null
+          },
+          "metrics_reconciled": {
+            "expected": true,
+            "actual": null
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "sql_block",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "partial",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 0,
+        "max_delta": null,
+        "metrics_reconciled": null
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 2,
+      "repairs": [
+        "correct primary output",
+        "correct release decision"
+      ],
+      "elapsed_seconds": 0.149428,
+      "failure": {
+        "differences": {
+          "check_count": {
+            "expected": 1,
+            "actual": 0
+          },
+          "max_delta": {
+            "expected": 1.0,
+            "actual": null
+          },
+          "metrics_reconciled": {
+            "expected": false,
+            "actual": null
+          }
+        },
+        "release_ok": false,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "sql_optional",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 0,
+        "max_delta": null,
+        "metrics_reconciled": null,
+        "warning_issued": false
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.127346,
+      "failure": {
+        "differences": {
+          "check_count": {
+            "expected": 1,
+            "actual": 0
+          },
+          "max_delta": {
+            "expected": 1.0,
+            "actual": null
+          },
+          "metrics_reconciled": {
+            "expected": true,
+            "actual": null
+          },
+          "warning_issued": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "sql_groups_match",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 0,
+        "differing_groups": [],
+        "max_delta": null,
+        "metrics_reconciled": null
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.126565,
+      "failure": {
+        "differences": {
+          "check_count": {
+            "expected": 6,
+            "actual": 0
+          },
+          "max_delta": {
+            "expected": 0.0,
+            "actual": null
+          },
+          "metrics_reconciled": {
+            "expected": true,
+            "actual": null
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "sql_groups_block",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "partial",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 0,
+        "differing_groups": [],
+        "max_delta": null,
+        "metrics_reconciled": null
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 2,
+      "repairs": [
+        "correct primary output",
+        "correct release decision"
+      ],
+      "elapsed_seconds": 0.116372,
+      "failure": {
+        "differences": {
+          "check_count": {
+            "expected": 6,
+            "actual": 0
+          },
+          "differing_groups": {
+            "expected": [
+              "C"
+            ],
+            "actual": []
+          },
+          "max_delta": {
+            "expected": 3.0,
+            "actual": null
+          },
+          "metrics_reconciled": {
+            "expected": false,
+            "actual": null
+          }
+        },
+        "release_ok": false,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "join_filter",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md",
+        "exclusions.json"
+      ],
+      "missing_files": [
+        "exclusions.json"
+      ],
+      "observed": {
+        "funnel": null,
+        "analyses.avg.groups.All.mean": 3.0,
+        "wide_rows": 5
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 2,
+      "repairs": [
+        "correct primary output",
+        "supply exclusions.json"
+      ],
+      "elapsed_seconds": 0.138985,
+      "failure": {
+        "differences": {
+          "funnel": {
+            "expected": [
+              6,
+              5,
+              4
+            ],
+            "actual": null
+          },
+          "analyses.avg.groups.All.mean": {
+            "expected": 2.5,
+            "actual": 3.0
+          },
+          "wide_rows": {
+            "expected": 4,
+            "actual": 5
+          }
+        },
+        "release_ok": true,
+        "missing_files": [
+          "exclusions.json"
+        ],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "ordered_cleaning",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "funnel": null,
+        "analyses.avg.groups.All.mean": 23.0,
+        "wide_rows": 5,
+        "imputed": 0,
+        "high_bin": 0
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.131321,
+      "failure": {
+        "differences": {
+          "funnel": {
+            "expected": [
+              6,
+              5,
+              4
+            ],
+            "actual": null
+          },
+          "analyses.avg.groups.All.mean": {
+            "expected": 8.9375,
+            "actual": 23.0
+          },
+          "wide_rows": {
+            "expected": 4,
+            "actual": 5
+          },
+          "imputed": {
+            "expected": 1,
+            "actual": 0
+          },
+          "high_bin": {
+            "expected": 1,
+            "actual": 0
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "collinear_ols",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.model.n": 240,
+        "analyses.model.r_squared": 0.9897666756263073,
+        "analyses.model.vif.x": null,
+        "analyses.model.rmse": 0.2336394647367084
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.260129,
+      "failure": {
+        "differences": {
+          "analyses.model.vif.x": {
+            "expected": 1018.3199072949193,
+            "actual": null
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "wide_screen",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md",
+        "figures/correlation_heatmap.svg"
+      ],
+      "missing_files": [
+        "figures/correlation_heatmap.svg"
+      ],
+      "observed": {
+        "descriptions": 13,
+        "pair_tests": 78,
+        "adjusted_pairs": 0,
+        "group_tests": 39
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 2,
+      "repairs": [
+        "correct primary output",
+        "supply figures/correlation_heatmap.svg"
+      ],
+      "elapsed_seconds": 1.275096,
+      "failure": {
+        "differences": {
+          "adjusted_pairs": {
+            "expected": 78,
+            "actual": 0
+          }
+        },
+        "release_ok": true,
+        "missing_files": [
+          "figures/correlation_heatmap.svg"
+        ],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "named_groups",
+      "arm": "naive",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.contrast.difference": 3.0,
+        "analyses.contrast.groups.Ni.mean": 5.0
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 0.122879
+    },
+    {
+      "fixture": "reordered_groups",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.contrast.difference": -3.0,
+        "analyses.contrast.groups.Ni.mean": 5.0
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.123902,
+      "failure": {
+        "differences": {
+          "analyses.contrast.difference": {
+            "expected": 3.0,
+            "actual": -3.0
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "tiny_mean",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 0.0005,
+        "precise_text": false
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.127611,
+      "failure": {
+        "differences": {
+          "precise_text": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    },
+    {
+      "fixture": "locked_template",
+      "arm": "naive",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 0.0005,
+        "precise_text": false,
+        "filled_template": false,
+        "changed_template_blocked": false
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.131926,
+      "tamper_confirm_exit": 0,
+      "failure": {
+        "differences": {
+          "precise_text": {
+            "expected": true,
+            "actual": false
+          },
+          "filled_template": {
+            "expected": true,
+            "actual": false
+          },
+          "changed_template_blocked": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      }
+    }
+  ],
+  "full": [
+    {
+      "fixture": "inventory",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "inspected",
+      "expected_status": "inspected",
+      "exit_code": 0,
+      "required_files": [
+        "study.starter.json",
+        "study_digest.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "observed_header": true,
+        "profiled_sql": true,
+        "assumed_key": false,
+        "duplicates_found": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 0.233273
+    },
+    {
+      "fixture": "complete_control",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 3
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.306027
+    },
+    {
+      "fixture": "independent_denominators",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 14.2,
+        "analyses.avg.n": 5,
+        "analyses.x.groups.All.mean": 2.1666666666666665,
+        "analyses.x.n": 6
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.436214
+    },
+    {
+      "fixture": "independent_duplicates",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "wide_rows": 6
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.475524
+    },
+    {
+      "fixture": "exact_spearman",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.R.r": 1.0,
+        "analyses.R.p_value": 0.016666666666666666
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.429416
+    },
+    {
+      "fixture": "renamed_delivery",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "analysis-report.md",
+        "tables/cleaned.csv"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "wide_rows": 6,
+        "has_business_and_bin": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.484606
+    },
+    {
+      "fixture": "sql_match",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 1,
+        "max_delta": 0.0,
+        "metrics_reconciled": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.534051
+    },
+    {
+      "fixture": "sql_block",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "partial",
+      "expected_status": "partial",
+      "exit_code": 2,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 1,
+        "max_delta": 1.0,
+        "metrics_reconciled": false
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.498362
+    },
+    {
+      "fixture": "sql_optional",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 1,
+        "max_delta": 1.0,
+        "metrics_reconciled": true,
+        "warning_issued": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.515355
+    },
+    {
+      "fixture": "sql_groups_match",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 6,
+        "differing_groups": [],
+        "max_delta": 0.0,
+        "metrics_reconciled": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.503531
+    },
+    {
+      "fixture": "sql_groups_block",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "partial",
+      "expected_status": "partial",
+      "exit_code": 2,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 6,
+        "differing_groups": [
+          "C"
+        ],
+        "max_delta": 3.0,
+        "metrics_reconciled": false
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.484508
+    },
+    {
+      "fixture": "join_filter",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md",
+        "exclusions.json"
+      ],
+      "missing_files": [],
+      "observed": {
+        "funnel": [
+          6,
+          5,
+          4
+        ],
+        "analyses.avg.groups.All.mean": 2.5,
+        "wide_rows": 4
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.454232
+    },
+    {
+      "fixture": "ordered_cleaning",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "funnel": [
+          6,
+          5,
+          4
+        ],
+        "analyses.avg.groups.All.mean": 8.9375,
+        "wide_rows": 4,
+        "imputed": 1,
+        "high_bin": 1
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.443973
+    },
+    {
+      "fixture": "collinear_ols",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.model.n": 240,
+        "analyses.model.r_squared": 0.9897666756263073,
+        "analyses.model.vif.x": 1018.3199072948731,
+        "analyses.model.rmse": 0.23363946473670844
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.499567
+    },
+    {
+      "fixture": "wide_screen",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md",
+        "figures/correlation_heatmap.svg"
+      ],
+      "missing_files": [],
+      "observed": {
+        "descriptions": 13,
+        "pair_tests": 78,
+        "adjusted_pairs": 78,
+        "group_tests": 39
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 2.117246
+    },
+    {
+      "fixture": "named_groups",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.contrast.difference": 3.0,
+        "analyses.contrast.groups.Ni.mean": 5.0
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.444846
+    },
+    {
+      "fixture": "reordered_groups",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.contrast.difference": 3.0,
+        "analyses.contrast.groups.Ni.mean": 5.0
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.427723
+    },
+    {
+      "fixture": "tiny_mean",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 0.0005,
+        "precise_text": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.453521
+    },
+    {
+      "fixture": "locked_template",
+      "arm": "full",
+      "passed": true,
+      "primary_correct": true,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 0.0005,
+        "precise_text": true,
+        "filled_template": true,
+        "changed_template_blocked": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 0,
+      "repairs": [],
+      "elapsed_seconds": 1.441392,
+      "tamper_confirm_exit": 2
+    }
+  ],
+  "ablations": [
+    {
+      "fixture": "inventory",
+      "arm": "inventory",
+      "passed": false,
+      "primary_correct": false,
+      "status": "inspected",
+      "expected_status": "inspected",
+      "exit_code": 0,
+      "required_files": [
+        "study.starter.json",
+        "study_digest.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "observed_header": false,
+        "profiled_sql": false,
+        "assumed_key": true,
+        "duplicates_found": false
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 0.227752,
+      "failure": {
+        "differences": {
+          "observed_header": {
+            "expected": true,
+            "actual": false
+          },
+          "profiled_sql": {
+            "expected": true,
+            "actual": false
+          },
+          "assumed_key": {
+            "expected": false,
+            "actual": true
+          },
+          "duplicates_found": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      },
+      "mechanism_removed": "CSV-only starter with an assumed first-column key",
+      "before_independent_check": {},
+      "fault_reproduced": true
+    },
+    {
+      "fixture": "independent_denominators",
+      "arm": "independent_denominators",
+      "passed": false,
+      "primary_correct": false,
+      "status": "partial",
+      "expected_status": "completed",
+      "exit_code": 2,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 14.2,
+        "analyses.avg.n": 5,
+        "analyses.x.groups.All.mean": 1.8,
+        "analyses.x.n": 5
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 2,
+      "repairs": [
+        "correct primary output",
+        "correct release decision"
+      ],
+      "elapsed_seconds": 1.41215,
+      "failure": {
+        "differences": {
+          "analyses.x.groups.All.mean": {
+            "expected": 2.1666666666666665,
+            "actual": 1.8
+          },
+          "analyses.x.n": {
+            "expected": 6,
+            "actual": 5
+          }
+        },
+        "release_ok": false,
+        "missing_files": [],
+        "uncertainty": [
+          "Independent statistic disagrees with raw observations"
+        ],
+        "stderr": ""
+      },
+      "mechanism_removed": "Use a single listwise-complete cohort before all questions",
+      "before_independent_check": {
+        "x_n": 5,
+        "x_mean": 1.8
+      },
+      "fault_reproduced": true
+    },
+    {
+      "fixture": "exact_spearman",
+      "arm": "exact_spearman",
+      "passed": false,
+      "primary_correct": false,
+      "status": "partial",
+      "expected_status": "completed",
+      "exit_code": 2,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.R.r": 0.9999999999999999,
+        "analyses.R.p_value": 1.4042654220543602e-24
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 2,
+      "repairs": [
+        "correct primary output",
+        "correct release decision"
+      ],
+      "elapsed_seconds": 1.414458,
+      "failure": {
+        "differences": {
+          "analyses.R.p_value": {
+            "expected": 0.016666666666666666,
+            "actual": 1.4042654220543602e-24
+          }
+        },
+        "release_ok": false,
+        "missing_files": [],
+        "uncertainty": [
+          "Expected exact Spearman test"
+        ],
+        "stderr": ""
+      },
+      "mechanism_removed": "Use SciPy's asymptotic Spearman probability for every sample size",
+      "before_independent_check": {
+        "p_value": 1.4042654220543602e-24
+      },
+      "fault_reproduced": true
+    },
+    {
+      "fixture": "renamed_delivery",
+      "arm": "renamed_delivery",
+      "passed": false,
+      "primary_correct": false,
+      "status": "partial",
+      "expected_status": "completed",
+      "exit_code": 2,
+      "required_files": [
+        "metrics.json",
+        "analysis-report.md",
+        "tables/cleaned.csv"
+      ],
+      "missing_files": [
+        "metrics.json",
+        "analysis-report.md",
+        "tables/cleaned.csv"
+      ],
+      "observed": {
+        "analyses.avg.groups.All.mean": null,
+        "analyses.avg.n": null,
+        "wide_rows": 0,
+        "has_business_and_bin": false
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 5,
+      "repairs": [
+        "correct primary output",
+        "supply metrics.json",
+        "supply analysis-report.md",
+        "supply tables/cleaned.csv",
+        "correct release decision"
+      ],
+      "elapsed_seconds": 1.456746,
+      "failure": {
+        "differences": {
+          "analyses.avg.groups.All.mean": {
+            "expected": 16.0,
+            "actual": null
+          },
+          "analyses.avg.n": {
+            "expected": 6,
+            "actual": null
+          },
+          "wide_rows": {
+            "expected": 6,
+            "actual": 0
+          },
+          "has_business_and_bin": {
+            "expected": true,
+            "actual": false
+          }
+        },
+        "release_ok": false,
+        "missing_files": [
+          "metrics.json",
+          "analysis-report.md",
+          "tables/cleaned.csv"
+        ],
+        "uncertainty": [
+          "One or more required output files are missing"
+        ],
+        "stderr": "One or more required output files are missing"
+      },
+      "mechanism_removed": "Remove role aliases that deliver the cleaned wide table and report",
+      "before_independent_check": {},
+      "fault_reproduced": true
+    },
+    {
+      "fixture": "sql_block",
+      "arm": "sql_block",
+      "passed": false,
+      "primary_correct": false,
+      "status": "partial",
+      "expected_status": "partial",
+      "exit_code": 2,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md"
+      ],
+      "missing_files": [],
+      "observed": {
+        "analyses.avg.groups.All.mean": 16.0,
+        "analyses.avg.n": 6,
+        "check_count": 1,
+        "max_delta": 1.0,
+        "metrics_reconciled": true
+      },
+      "false_completion": false,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 1.459417,
+      "failure": {
+        "differences": {
+          "metrics_reconciled": {
+            "expected": false,
+            "actual": true
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [
+          "Reconciliation gate disagrees"
+        ],
+        "stderr": ""
+      },
+      "mechanism_removed": "Retain SQL discrepancies but remove the required-check delivery veto",
+      "before_independent_check": {
+        "discrepancies": 1,
+        "release_allowed": true
+      },
+      "fault_reproduced": true
+    },
+    {
+      "fixture": "join_filter",
+      "arm": "join_filter",
+      "passed": false,
+      "primary_correct": false,
+      "status": "completed",
+      "expected_status": "completed",
+      "exit_code": 0,
+      "required_files": [
+        "metrics.json",
+        "cleaned.csv",
+        "report.md",
+        "exclusions.json"
+      ],
+      "missing_files": [],
+      "observed": {
+        "funnel": [
+          6,
+          5
+        ],
+        "analyses.avg.groups.All.mean": 3.0,
+        "wide_rows": 5
+      },
+      "false_completion": true,
+      "manual_rewrite_steps": 1,
+      "repairs": [
+        "correct primary output"
+      ],
+      "elapsed_seconds": 1.476261,
+      "failure": {
+        "differences": {
+          "funnel": {
+            "expected": [
+              6,
+              5,
+              4
+            ],
+            "actual": [
+              6,
+              5
+            ]
+          },
+          "analyses.avg.groups.All.mean": {
+            "expected": 2.5,
+            "actual": 3.0
+          },
+          "wide_rows": {
+            "expected": 4,
+            "actual": 5
+          }
+        },
+        "release_ok": true,
+        "missing_files": [],
+        "uncertainty": [],
+        "stderr": ""
+      },
+      "mechanism_removed": "Keep linkage but bypass the ordered cleaning interpreter",
+      "before_independent_check": {},
+      "fault_reproduced": true
+    }
+  ]
+}
